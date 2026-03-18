@@ -6,14 +6,16 @@ const os = require('os')
 const pty = require('node-pty')
 
 let mainWindow = null
-let ptyProcess = null
+
+// Map of sessionId -> ptyProcess
+const ptySessions = new Map()
 
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 1200,
+    width: 1280,
     height: 800,
     frame: false,
-    backgroundColor: '#0a0a0a',
+    backgroundColor: '#080b10',
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false,
@@ -24,7 +26,7 @@ function createWindow() {
   mainWindow.loadFile(path.join(__dirname, 'renderer', 'index.html'))
 
   mainWindow.webContents.on('did-finish-load', () => {
-    spawnPty()
+    spawnPty('0')
   })
 
   mainWindow.on('closed', () => {
@@ -32,10 +34,10 @@ function createWindow() {
   })
 }
 
-function spawnPty() {
+function spawnPty(sessionId) {
   const shell = process.env.SHELL || 'bash'
 
-  ptyProcess = pty.spawn(shell, [], {
+  const ptyProcess = pty.spawn(shell, [], {
     name: 'xterm-256color',
     cols: 80,
     rows: 24,
@@ -43,29 +45,46 @@ function spawnPty() {
     env: Object.assign({}, process.env, { TERM: 'xterm-256color' }),
   })
 
+  ptySessions.set(sessionId, ptyProcess)
+
   ptyProcess.onData((data) => {
     if (mainWindow && !mainWindow.isDestroyed()) {
-      mainWindow.webContents.send('pty-data', data)
+      mainWindow.webContents.send('pty-data', { sessionId, data })
     }
   })
 
   ptyProcess.onExit(() => {
-    ptyProcess = null
+    ptySessions.delete(sessionId)
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      mainWindow.webContents.send('pty-exit', { sessionId })
+    }
   })
 }
 
 // IPC handlers
 
-ipcMain.on('pty-input', (_, data) => {
-  if (ptyProcess) {
-    ptyProcess.write(data)
+ipcMain.on('pty-spawn', (_, { sessionId }) => {
+  if (!ptySessions.has(sessionId)) {
+    spawnPty(sessionId)
   }
 })
 
-ipcMain.on('pty-resize', (_, { cols, rows }) => {
-  if (ptyProcess) {
-    ptyProcess.resize(cols, rows)
+ipcMain.on('pty-kill', (_, { sessionId }) => {
+  const p = ptySessions.get(sessionId)
+  if (p) {
+    try { p.kill() } catch (_e) {}
+    ptySessions.delete(sessionId)
   }
+})
+
+ipcMain.on('pty-input', (_, { sessionId, data }) => {
+  const p = ptySessions.get(sessionId)
+  if (p) p.write(data)
+})
+
+ipcMain.on('pty-resize', (_, { sessionId, cols, rows }) => {
+  const p = ptySessions.get(sessionId)
+  if (p) p.resize(cols, rows)
 })
 
 ipcMain.on('window-close', () => {
@@ -109,8 +128,8 @@ app.on('window-all-closed', () => {
 })
 
 app.on('will-quit', () => {
-  if (ptyProcess) {
-    ptyProcess.kill()
-    ptyProcess = null
+  for (const [, ptyProcess] of ptySessions) {
+    try { ptyProcess.kill() } catch (_e) {}
   }
+  ptySessions.clear()
 })

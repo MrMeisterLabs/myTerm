@@ -6,6 +6,24 @@
   <title>myTerm</title>
   <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
   <style>
+    :root {
+      --bg:           #080b10;
+      --bg-panel:     #0a0d14;
+      --bg-panel-alt: #060810;
+      --border:       #1a3a5c;
+      --border-bright:#2a5a8c;
+      --text:         #a8d8f0;
+      --text-dim:     #3a6080;
+      --text-bright:  #e0f4ff;
+      --accent:       #29b6f6;
+      --accent-bright:#80d8ff;
+      --accent-glow:  rgba(41, 182, 246, 0.15);
+      --green:        #64ffda;
+      --red:          #ff5252;
+      --yellow:       #ffd740;
+      --panel-header: #0d1f35;
+    }
+
     *, *::before, *::after {
       box-sizing: border-box;
       margin: 0;
@@ -15,18 +33,21 @@
     html, body {
       width: 100%;
       height: 100%;
-      background: #0a0a0a;
+      background: var(--bg);
       overflow: hidden;
+      font-family: 'Menlo', 'Monaco', 'Cascadia Code', 'Fira Code', 'DejaVu Sans Mono', monospace;
+      color: var(--text);
     }
 
+    /* ── Titlebar ─────────────────────────────────────────── */
     #titlebar {
       position: fixed;
       top: 0;
       left: 0;
       right: 0;
       height: 28px;
-      background: #0a0a0a;
-      border-bottom: 1px solid #0f2a0f;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
       -webkit-app-region: drag;
       display: flex;
       align-items: center;
@@ -53,102 +74,438 @@
       transition: filter 0.15s ease;
     }
 
-    .traffic-btn:hover {
-      filter: brightness(1.25);
-    }
+    .traffic-btn:hover { filter: brightness(1.25); }
+    #btn-close { background: #ff5f57; }
+    #btn-min   { background: #ffbd2e; }
+    #btn-max   { background: #28ca41; }
 
-    #btn-close {
-      background: #ff5f57;
-    }
-
-    #btn-min {
-      background: #ffbd2e;
-    }
-
-    #btn-max {
-      background: #28ca41;
-    }
-
-    #terminal-container {
+    /* ── App layout ───────────────────────────────────────── */
+    #app {
       position: fixed;
       top: 28px;
       left: 0;
       right: 0;
       bottom: 0;
-      z-index: 1;
-      background: #0a0a0a;
+      display: flex;
+      flex-direction: row;
+      height: calc(100vh - 28px);
+      background: var(--bg);
     }
 
-    /* xterm fills the container */
-    #terminal-container .xterm,
-    #terminal-container .xterm-viewport,
-    #terminal-container .xterm-screen {
+    /* ── Side panels ──────────────────────────────────────── */
+    #panel-left,
+    #panel-right {
+      width: 220px;
+      flex-shrink: 0;
+      overflow-y: auto;
+      overflow-x: hidden;
+      background: var(--bg-panel);
+      border-top: 2px solid var(--accent);
+    }
+
+    #panel-left  { border-right: 1px solid var(--border); }
+    #panel-right { border-left:  1px solid var(--border); }
+
+    /* Hide scrollbar but keep scrollability */
+    #panel-left::-webkit-scrollbar,
+    #panel-right::-webkit-scrollbar { display: none; }
+
+    /* ── Terminal area ────────────────────────────────────── */
+    #terminal-area {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      background: var(--bg);
+    }
+
+    /* ── Tab bar ──────────────────────────────────────────── */
+    #tab-bar {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      background: var(--bg-panel);
+      border-bottom: 1px solid var(--border);
+      padding: 0 8px;
+      gap: 4px;
+      flex-shrink: 0;
+    }
+
+    .tab-btn {
+      background: transparent;
+      border: 1px solid var(--border);
+      border-bottom: none;
+      color: var(--text-dim);
+      padding: 6px 14px;
+      font: 11px/1 monospace;
+      cursor: pointer;
+      border-radius: 2px 2px 0 0;
+      letter-spacing: 1px;
+      transition: background 0.15s, color 0.15s;
+      white-space: nowrap;
+    }
+
+    .tab-btn:hover { color: var(--text); background: var(--accent-glow); }
+    .tab-btn.active {
+      background: var(--bg);
+      border-color: var(--accent);
+      color: var(--text-bright);
+    }
+
+    #tab-new-btn { padding: 6px 10px; font-size: 14px; }
+
+    /* ── Terminal stack ───────────────────────────────────── */
+    #terminal-stack {
+      flex: 1;
+      position: relative;
+      background: var(--bg);
+      overflow: hidden;
+    }
+
+    .terminal-pane {
+      position: absolute;
+      inset: 0;
+      display: none;
+    }
+
+    .terminal-pane.active {
+      display: block;
+    }
+
+    /* xterm fills its pane */
+    .terminal-pane .xterm,
+    .terminal-pane .xterm-viewport,
+    .terminal-pane .xterm-screen {
       width: 100% !important;
       height: 100% !important;
     }
 
-    /* Bloom glow overlay — rendered with screen blend so black = transparent */
+    /* ── Panel sections ───────────────────────────────────── */
+    .panel-section {
+      border-bottom: 1px solid var(--border);
+      padding: 10px 12px;
+    }
+
+    .panel-header {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: var(--text-dim);
+      text-transform: uppercase;
+      margin-bottom: 8px;
+      padding-bottom: 4px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    /* ── Clock ────────────────────────────────────────────── */
+    #clock {
+      font-size: 28px;
+      font-weight: bold;
+      color: var(--text-bright);
+      letter-spacing: 4px;
+      text-align: center;
+    }
+
+    #date-line {
+      font-size: 11px;
+      color: var(--text-dim);
+      text-align: center;
+      margin-top: 4px;
+    }
+
+    /* ── Info tables ──────────────────────────────────────── */
+    .info-table {
+      width: 100%;
+      font-size: 11px;
+      border-collapse: collapse;
+    }
+
+    .info-key {
+      color: var(--text-dim);
+      width: 70px;
+      padding: 2px 0;
+      vertical-align: top;
+    }
+
+    .info-val {
+      color: var(--text);
+      padding: 2px 0;
+      word-break: break-all;
+    }
+
+    /* ── CPU graph ────────────────────────────────────────── */
+    #cpu-graph {
+      width: 100%;
+      border: 1px solid var(--border);
+      background: var(--bg-panel-alt);
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    /* ── Memory bars ──────────────────────────────────────── */
+    .mem-bar-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      margin-bottom: 4px;
+      font-size: 11px;
+    }
+
+    .mem-label {
+      color: var(--text-dim);
+      width: 28px;
+      flex-shrink: 0;
+    }
+
+    .mem-bar {
+      flex: 1;
+      height: 8px;
+      background: var(--bg-panel-alt);
+      border: 1px solid var(--border);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .mem-fill {
+      height: 100%;
+      background: var(--accent);
+      border-radius: 2px;
+      transition: width 0.5s ease;
+      width: 0%;
+    }
+
+    .mem-val {
+      color: var(--text);
+      font-size: 10px;
+      text-align: right;
+      flex-shrink: 0;
+      min-width: 80px;
+    }
+
+    /* ── Processes table ──────────────────────────────────── */
+    .proc-table {
+      width: 100%;
+      font-size: 10px;
+      border-collapse: collapse;
+    }
+
+    .proc-table th {
+      color: var(--text-dim);
+      text-align: left;
+      padding: 2px 4px;
+      font-weight: normal;
+    }
+
+    .proc-table td {
+      color: var(--text);
+      padding: 2px 4px;
+    }
+
+    /* ── Network ──────────────────────────────────────────── */
+    #net-interface {
+      font-size: 11px;
+      color: var(--text-dim);
+      margin-bottom: 6px;
+    }
+
+    #net-interface span {
+      color: var(--text);
+    }
+
+    #net-io-labels {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--text-dim);
+      margin-bottom: 4px;
+    }
+
+    #net-io-labels span span {
+      color: var(--text);
+    }
+
+    #net-graph {
+      width: 100%;
+      background: var(--bg-panel-alt);
+      border: 1px solid var(--border);
+      display: block;
+      margin-bottom: 4px;
+    }
+
+    #net-totals {
+      font-size: 10px;
+      color: var(--text-dim);
+      text-align: center;
+    }
+
+    #net-totals span {
+      color: var(--text);
+    }
+
+    /* ── Bloom canvas ─────────────────────────────────────── */
     #bloom-canvas {
       position: fixed;
       top: 28px;
-      left: 0;
-      width: 100%;
+      left: 220px;
+      right: 220px;
       height: calc(100vh - 28px);
-      z-index: 2;
+      width: calc(100vw - 440px);
+      z-index: 10;
       display: block;
       pointer-events: none;
       mix-blend-mode: screen;
     }
 
-    /* CRT scanlines */
+    /* ── CRT scanlines ────────────────────────────────────── */
     #crt-overlay {
       position: fixed;
       top: 28px;
       left: 0;
       right: 0;
       bottom: 0;
-      z-index: 3;
+      z-index: 11;
       pointer-events: none;
       background: repeating-linear-gradient(
         0deg,
         transparent,
         transparent 2px,
-        rgba(0, 0, 0, 0.07) 2px,
-        rgba(0, 0, 0, 0.07) 4px
+        rgba(0, 0, 0, 0.04) 2px,
+        rgba(0, 0, 0, 0.04) 4px
       );
     }
 
-    /* Vignette */
+    /* ── Vignette ─────────────────────────────────────────── */
     #vignette-overlay {
       position: fixed;
       top: 28px;
       left: 0;
       right: 0;
       bottom: 0;
-      z-index: 4;
+      z-index: 12;
       pointer-events: none;
-      background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.75) 100%);
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.70) 100%);
     }
   </style>
 </head>
 <body>
+
+  <!-- ── Titlebar ── -->
   <div id="titlebar">
     <div id="traffic-lights">
       <button class="traffic-btn" id="btn-close" title="Close"></button>
-      <button class="traffic-btn" id="btn-min" title="Minimize"></button>
-      <button class="traffic-btn" id="btn-max" title="Maximize"></button>
+      <button class="traffic-btn" id="btn-min"   title="Minimize"></button>
+      <button class="traffic-btn" id="btn-max"   title="Maximize"></button>
     </div>
   </div>
 
-  <div id="terminal-container"></div>
+  <!-- ── Main app ── -->
+  <div id="app">
 
+    <!-- ── Left panel ── -->
+    <div id="panel-left">
+
+      <!-- Clock -->
+      <div class="panel-section" id="clock-section">
+        <div id="clock">00:00:00</div>
+        <div id="date-line">MON JAN 01 2026</div>
+      </div>
+
+      <!-- System info -->
+      <div class="panel-section" id="sysinfo-section">
+        <div class="panel-header">SYSTEM</div>
+        <table class="info-table">
+          <tr><td class="info-key">UPTIME</td>  <td class="info-val" id="si-uptime">—</td></tr>
+          <tr><td class="info-key">PLATFORM</td><td class="info-val" id="si-platform">—</td></tr>
+          <tr><td class="info-key">ARCH</td>    <td class="info-val" id="si-arch">—</td></tr>
+          <tr><td class="info-key">HOSTNAME</td><td class="info-val" id="si-hostname">—</td></tr>
+          <tr><td class="info-key">CPUS</td>    <td class="info-val" id="si-cpus">—</td></tr>
+        </table>
+      </div>
+
+      <!-- CPU -->
+      <div class="panel-section" id="cpu-section">
+        <div class="panel-header">
+          CPU USAGE <span id="cpu-avg">0%</span>
+        </div>
+        <canvas id="cpu-graph" height="50"></canvas>
+        <div id="cpu-cores"></div>
+      </div>
+
+      <!-- Memory -->
+      <div class="panel-section" id="memory-section">
+        <div class="panel-header">MEMORY</div>
+        <div class="mem-bar-wrap">
+          <div class="mem-label">RAM</div>
+          <div class="mem-bar"><div class="mem-fill" id="ram-fill"></div></div>
+          <div class="mem-val" id="ram-val">—</div>
+        </div>
+      </div>
+
+      <!-- Top processes -->
+      <div class="panel-section" id="processes-section">
+        <div class="panel-header">TOP PROCESSES</div>
+        <table class="proc-table">
+          <thead>
+            <tr>
+              <th>PID</th><th>NAME</th><th>CPU</th><th>MEM</th>
+            </tr>
+          </thead>
+          <tbody id="proc-tbody"></tbody>
+        </table>
+      </div>
+
+    </div><!-- /panel-left -->
+
+    <!-- ── Terminal area ── -->
+    <div id="terminal-area">
+      <div id="tab-bar">
+        <!-- tabs injected by terminal.js -->
+      </div>
+      <div id="terminal-stack"></div>
+    </div>
+
+    <!-- ── Right panel ── -->
+    <div id="panel-right">
+
+      <!-- Network status -->
+      <div class="panel-section" id="network-status-section">
+        <div class="panel-header">NETWORK STATUS</div>
+        <div id="net-interface">Interface: <span id="net-iface-name">—</span></div>
+        <table class="info-table" id="net-info-table">
+          <tr><td class="info-key">STATE</td><td class="info-val" id="net-state">—</td></tr>
+          <tr><td class="info-key">IPv4</td> <td class="info-val" id="net-ipv4">—</td></tr>
+          <tr><td class="info-key">PING</td> <td class="info-val" id="net-ping">—</td></tr>
+        </table>
+      </div>
+
+      <!-- Network traffic -->
+      <div class="panel-section" id="network-traffic-section">
+        <div class="panel-header">NETWORK TRAFFIC</div>
+        <div id="net-io-labels">
+          <span>UP <span id="net-up-val">0 B/s</span></span>
+          <span>DOWN <span id="net-down-val">0 B/s</span></span>
+        </div>
+        <canvas id="net-graph" height="80"></canvas>
+        <div id="net-totals">
+          TOTAL: <span id="net-total-val">—</span>
+        </div>
+      </div>
+
+    </div><!-- /panel-right -->
+
+  </div><!-- /app -->
+
+  <!-- ── Bloom / CRT / Vignette overlays ── -->
   <canvas id="bloom-canvas"></canvas>
-
   <div id="crt-overlay"></div>
   <div id="vignette-overlay"></div>
 
   <script src="sounds.js"></script>
   <script src="bloom.js"></script>
+  <script src="stats.js"></script>
   <script src="terminal.js"></script>
+
 </body>
 </html>

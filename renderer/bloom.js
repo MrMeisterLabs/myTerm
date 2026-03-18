@@ -85,9 +85,9 @@ void main() {
     // Combine wide (dreamy) + tight (crisp) bloom
     vec3 glow = bloomW * 1.2 + bloomT * 0.7;
 
-    // Warm amber push on the glow edges (Akira phosphor feel)
+    // Cool blue tint on the glow edges
     float glowLuma = dot(glow, vec3(0.333));
-    glow += vec3(0.05, 0.025, -0.01) * glowLuma;
+    glow += vec3(-0.01, 0.02, 0.06) * glowLuma;
 
     // Soft Reinhard so very bright areas don't blow out
     glow = glow / (glow + vec3(0.7));
@@ -263,7 +263,7 @@ void main() {
     if (!xtermContainer || !captureCtx) return
 
     // Fill with terminal background so transparent xterm pixels don't read as black
-    captureCtx.fillStyle = '#0a0a0a'
+    captureCtx.fillStyle = '#080b10'
     captureCtx.fillRect(0, 0, captureCanvas.width, captureCanvas.height)
 
     // xterm renders into multiple <canvas> elements inside its viewport element
@@ -375,7 +375,7 @@ void main() {
     // 3. Bright pass → fboA
     drawToFBO(fboA, brightPassProg, (prog) => {
       bindTex(prog, 'u_source', 0, sourceTex)
-      gl.uniform1f(gl.getUniformLocation(prog, 'u_threshold'), 0.25)
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_threshold'), 0.20)
     })
 
     // 4. Horizontal wide blur (fboA → fboB, scale=8)
@@ -398,7 +398,7 @@ void main() {
     // Re-run bright pass → fboC
     drawToFBO(fboC, brightPassProg, (prog) => {
       bindTex(prog, 'u_source', 0, sourceTex)
-      gl.uniform1f(gl.getUniformLocation(prog, 'u_threshold'), 0.25)
+      gl.uniform1f(gl.getUniformLocation(prog, 'u_threshold'), 0.20)
     })
 
     // 6. Horizontal tight blur (fboC → fboB, scale=3)
