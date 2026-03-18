@@ -1,0 +1,154 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>myTerm</title>
+  <link rel="stylesheet" href="../node_modules/@xterm/xterm/css/xterm.css">
+  <style>
+    *, *::before, *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      background: #0a0a0a;
+      overflow: hidden;
+    }
+
+    #titlebar {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 28px;
+      background: #0a0a0a;
+      border-bottom: 1px solid #0f2a0f;
+      -webkit-app-region: drag;
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      z-index: 100;
+      user-select: none;
+    }
+
+    #traffic-lights {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      -webkit-app-region: no-drag;
+    }
+
+    .traffic-btn {
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      border: none;
+      cursor: pointer;
+      display: block;
+      flex-shrink: 0;
+      transition: filter 0.15s ease;
+    }
+
+    .traffic-btn:hover {
+      filter: brightness(1.25);
+    }
+
+    #btn-close {
+      background: #ff5f57;
+    }
+
+    #btn-min {
+      background: #ffbd2e;
+    }
+
+    #btn-max {
+      background: #28ca41;
+    }
+
+    #terminal-container {
+      position: fixed;
+      top: 28px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 1;
+      background: #0a0a0a;
+    }
+
+    /* xterm fills the container */
+    #terminal-container .xterm,
+    #terminal-container .xterm-viewport,
+    #terminal-container .xterm-screen {
+      width: 100% !important;
+      height: 100% !important;
+    }
+
+    /* Bloom glow overlay — rendered with screen blend so black = transparent */
+    #bloom-canvas {
+      position: fixed;
+      top: 28px;
+      left: 0;
+      width: 100%;
+      height: calc(100vh - 28px);
+      z-index: 2;
+      display: block;
+      pointer-events: none;
+      mix-blend-mode: screen;
+    }
+
+    /* CRT scanlines */
+    #crt-overlay {
+      position: fixed;
+      top: 28px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 3;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        transparent,
+        transparent 2px,
+        rgba(0, 0, 0, 0.07) 2px,
+        rgba(0, 0, 0, 0.07) 4px
+      );
+    }
+
+    /* Vignette */
+    #vignette-overlay {
+      position: fixed;
+      top: 28px;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      z-index: 4;
+      pointer-events: none;
+      background: radial-gradient(ellipse at center, transparent 55%, rgba(0, 0, 0, 0.75) 100%);
+    }
+  </style>
+</head>
+<body>
+  <div id="titlebar">
+    <div id="traffic-lights">
+      <button class="traffic-btn" id="btn-close" title="Close"></button>
+      <button class="traffic-btn" id="btn-min" title="Minimize"></button>
+      <button class="traffic-btn" id="btn-max" title="Maximize"></button>
+    </div>
+  </div>
+
+  <div id="terminal-container"></div>
+
+  <canvas id="bloom-canvas"></canvas>
+
+  <div id="crt-overlay"></div>
+  <div id="vignette-overlay"></div>
+
+  <script src="sounds.js"></script>
+  <script src="bloom.js"></script>
+  <script src="terminal.js"></script>
+</body>
+</html>

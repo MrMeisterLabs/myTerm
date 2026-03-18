@@ -1,0 +1,19 @@
+{
+  "name": "myterm",
+  "version": "0.1.0",
+  "description": "A retro terminal emulator — 80s/90s sci-fi meets Akira-style bloom",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "rebuild": "cd node_modules/node-pty && npx node-gyp rebuild --target=31.7.7 --arch=arm64 --dist-url=https://electronjs.org/headers"
+  },
+  "dependencies": {
+    "@xterm/xterm": "^5.5.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "node-pty": "^1.0.0"
+  },
+  "devDependencies": {
+    "electron": "^31.0.0",
+    "@electron/rebuild": "^3.6.0"
+  }
+}
